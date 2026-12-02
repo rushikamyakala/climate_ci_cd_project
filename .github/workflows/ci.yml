@@ -1,3 +1,4 @@
+
 name: CI/CD Climate Project
 
 on:
@@ -5,6 +6,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   build-test:
@@ -25,6 +29,8 @@ jobs:
           pip install -r requirements.txt
 
       - name: Initialize Database
+        env:
+          OPENWEATHER_API_KEY: ${{ secrets.OPENWEATHER_API_KEY }}
         run: |
           python -c "from app.database import init_db; init_db()"
 
@@ -32,10 +38,20 @@ jobs:
         env:
           OPENWEATHER_API_KEY: ${{ secrets.OPENWEATHER_API_KEY }}
         run: |
-          pytest --cov=app --cov-report=xml --cov-report=html
+          mkdir -p reports
+          pytest \
+            --junitxml=reports/junit.xml \
+            --cov=app \
+            --cov-report=xml:reports/coverage.xml \
+            --cov-report=json:reports/coverage.json \
+            --cov-report=html:htmlcov
 
-      - name: Upload Coverage Report
+      - name: Upload Test and Coverage Reports
+        if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: coverage-report
-          path: htmlcov/
+          name: climate-test-reports
+          path: |
+            reports/
+            htmlcov/
+          if-no-files-found: warn
